@@ -1,7 +1,7 @@
 import { decideAffected } from './decide';
 import { prepareChanges } from './changes';
 import { resolveCliOptions } from './cli-options';
-import type { AnalysisOptions, Decision, TestRunner } from './types';
+import type { AnalysisOptions, Decision, ResolvedTestConfig, TestRunner } from './types';
 
 /** Builds the runner with resolved paths and project-owned analysis overrides. */
 export type RunnerFactory = (opts: AnalysisOptions & {
@@ -71,6 +71,8 @@ export async function cli(argv: string[], options: CliOptions): Promise<number> 
   const onError = (error: string) => process.stderr.write(`${error}\n`);
   const changes = await prepareChanges(args);
   let runner: TestRunner | undefined;
+  const getRunner = () => runner ??= options.createRunner(runnerOptions);
+  let config: ResolvedTestConfig | undefined;
   let decision: Decision;
   if (changes.runAllReason) {
     decision = { kind: 'run-all', reason: changes.runAllReason };
@@ -78,8 +80,7 @@ export async function cli(argv: string[], options: CliOptions): Promise<number> 
     // No discovery or project dependencies are needed for an empty changeset.
     decision = { kind: 'none' };
   } else {
-    runner = options.createRunner(runnerOptions);
-    const config = await runner.loadConfig();
+    config = await getRunner().loadConfig();
     decision = decideAffected({
       config,
       cwd,
@@ -88,6 +89,20 @@ export async function cli(argv: string[], options: CliOptions): Promise<number> 
       changedDependencies: changes.changedDependencies,
       onError,
     });
+  }
+
+  if (args.onSelection) {
+    try {
+      const { projects } = config ?? await getRunner().loadConfig();
+      await args.onSelection({
+        rootDir: cwd,
+        runner: options.runner,
+        decision: structuredClone(decision),
+        testCount: new Set(projects.flatMap((project) => project.testFiles)).size,
+      });
+    } catch (error) {
+      onError(`Selection reporter failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   if (args.list) {
@@ -113,9 +128,8 @@ export async function cli(argv: string[], options: CliOptions): Promise<number> 
   if (decision.kind === 'run-all') {
     process.stderr.write(`Running full suite: ${decision.reason}\n`);
   }
-  runner ??= options.createRunner(runnerOptions);
   const { success } = decision.kind === 'run-all'
-    ? await runner.runAll(args.passthrough)
-    : await runner.run(decision.testFiles, args.passthrough);
+    ? await getRunner().runAll(args.passthrough)
+    : await getRunner().run(decision.testFiles, args.passthrough);
   return success ? 0 : 1;
 }

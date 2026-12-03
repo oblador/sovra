@@ -134,6 +134,7 @@ for (const [source, message] of [
   ['{ requireAliases: ["nested.loader.require"] }', /requireAliases must be an array of function names/],
   ['{ resolveOptions: null }', /resolveOptions must be an object/],
   ['{ resolveOptions: [] }', /resolveOptions must be an object/],
+  ['{ onSelection: true }', /onSelection must be a function/],
   ['{ runAllOn: { files: [] } }', /runAllOn must be an array/],
   ['{ runAllOn: ["npm:"] }', /Invalid runAllOn entry/],
   ['{ runAllOn: ["file:"] }', /Invalid runAllOn entry/],
