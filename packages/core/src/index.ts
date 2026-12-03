@@ -2,7 +2,7 @@ export { decideAffected, runAffected } from './decide';
 export type { DecideOptions, RunAffectedOptions } from './decide';
 
 export { loadSovraConfig } from './config';
-export type { SovraConfig, LoadSovraConfigOptions, LoadedSovraConfig } from './config';
+export type { SovraConfig, SelectionReport, LoadSovraConfigOptions, LoadedSovraConfig } from './config';
 
 export { readGitChanges } from './git';
 export type { GitChanges, GitChangesOptions, GitComparison } from './git';

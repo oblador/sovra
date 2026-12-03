@@ -3,10 +3,21 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { validateRunAllOn } from './run-all-on';
-import type { AnalysisOptions } from './types';
+import type { AnalysisOptions, Decision } from './types';
+
+/** One CLI selection, reported before tests run (including list mode and empty selections). */
+export interface SelectionReport {
+  rootDir: string;
+  runner?: string;
+  decision: Decision;
+  /** Number of distinct test files in the runner’s projects. */
+  testCount: number;
+}
 
 /** Project-owned defaults, shared by every runner adapter. */
 export interface SovraConfig extends AnalysisOptions {
+  /** Observe CLI selections. The CLI awaits the callback before dispatching tests. */
+  onSelection?: (report: SelectionReport) => void | Promise<void>;
   /** Default remote branch, without `origin/`. Defaults to `main`. */
   defaultBranch?: string;
   /** Default Git comparison ref/range. Explicit change lists still take priority. */
@@ -37,7 +48,7 @@ const SOVRA_CONFIG_NAMES = [
   'sovra.config.js', 'sovra.config.mjs', 'sovra.config.cjs',
 ];
 const CONFIG_KEYS = new Set([
-  'defaultBranch', 'base', 'analyzeLockfile', 'runAllOn',
+  'defaultBranch', 'base', 'analyzeLockfile', 'runAllOn', 'onSelection',
   'ignoreTypeImports', 'requireAliases', 'resolveOptions',
 ]);
 
@@ -76,6 +87,9 @@ function validateConfig(value: unknown): SovraConfig {
   if (config.resolveOptions !== undefined && (config.resolveOptions === null
     || typeof config.resolveOptions !== 'object' || Array.isArray(config.resolveOptions))) {
     throw new Error('Sovra config resolveOptions must be an object');
+  }
+  if (config.onSelection !== undefined && typeof config.onSelection !== 'function') {
+    throw new Error('Sovra config onSelection must be a function');
   }
   if (config.runAllOn !== undefined) validateRunAllOn(config.runAllOn);
   return config as SovraConfig;
